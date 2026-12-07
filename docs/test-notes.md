@@ -1,64 +1,75 @@
-// an observation i don’t write down becomes a test i never write
+// an observation i don't write down becomes a test i never write.
 
-# Test notes
+# Test notes: Pod testnet REST API
 
-Observations from exploring the Pod testnet REST API. Each entry is either a test idea
-(behavior to cover) or a finding (a disagreement between server, spec and docs).
+Stuff i poked at in the Pod testnet API. Every line is either a test idea (behavior i want covered)
+or a finding (server, spec and docs disagree, someone is lying, gotta figure out who).
 
-Status: `open` → nnot implemented or not verified yet · `covered` → an automated test exists, with a link to it · `reported` → a finding has been filed
+Status legend:
+- `open` -> not implemented / not verified yet
+- `covered` -> automated test exists, link it or it didn't happen
+- `reported` -> filed somewhere a human will read it (hopefully)
 
-## Test ideas: boundaries and negative scenarios
+// open ≠ broken. open = party hasn't cleared that encounter yet.
+// NO XP for boss fights you haven't entered. i'm looking at you, past-me.
 
-| ID   | Area              | Input / condition                              | Observed behavior                                              | Source       | Status |
-| ---- | ----------------- | ---------------------------------------------- | -------------------------------------------------------------- | ------------ | ------ |
-| T-01 | `{account}` param | `0xZZ` (too short)                             | 400, `text/plain`, "invalid string length"                     | curl, Oct 26 | open   |
-| T-02 | `{account}` param | correct length (40 hex chars), non-hex char    | not tried yet; expected 400 on the hex check                   | idea         | open   |
-| T-03 | `{account}` param | validation order: length is checked before hex | `0xZZ` fails on length, never reaches the hex check            | curl, Oct 26 | open   |
-| T-04 | errors in general | any 4xx/5xx                                    | body is plain text, not JSON; `response.json()` would throw    | spec + curl  | open   |
-| T-05 | `GET clob/status` | unknown query parameter `?foo=bar`             | 200, normal body: unknown parameters are ignored (spec silent) | curl, Nov 17 | open   |
+## Test ideas: boundaries & negative stuff
 
-## Findings: server vs spec vs docs
+| ID   | Area              | Input / condition                             | What happened                                                  | Source       | Status |
+| ---- | ----------------- | --------------------------------------------- | -------------------------------------------------------------- | ------------ | ------ |
+| T-01 | `{account}` param | `0xZZ` (too short)                            | 400, `text/plain`, "invalid string length"                     | curl, Oct 26 | open   |
+| T-02 | `{account}` param | right length (40 hex chars) + one non-hex char | not tried yet. expect 400 from the hex check                   | idea         | open   |
+| T-03 | `{account}` param | validation order: length before hex           | `0xZZ` dies on length, never even reaches hex check            | curl, Oct 26 | open   |
+| T-04 | errors, all of em | any 4xx/5xx                                   | body = plain text, NOT json. `response.json()` will throw      | spec + curl  | open   |
+| T-05 | `GET clob/status` | unknown query param `?foo=bar`                | 200, normal body. unknown params just ignored (spec silent)    | curl, Nov 17 | open   |
 
-| ID   | Where            | Spec says                                    | Docs page says                          | Server does                                              | Severity                                                                           | Status |
-| ---- | ---------------- | -------------------------------------------- | --------------------------------------- | -------------------------------------------------------- | ---------------------------------------------------------------------------------- | ------ |
-| F-01 | `getActivity`    | 422 `text/plain` when `from > to`            | lists only 400, 404, 503, 500           | not tried yet                                            | to verify                                                                          | open   |
-| F-02 | `getMarkets`     | `MarketStatic` declares no `required` fields | —                                       | always sends the core fields                             | spec gap: a market with no `id` is valid by contract                               | open   |
-| F-03 | unknown routes   | "All routes allow any origin (CORS)"         | (same)                                  | 404 without `access-control-allow-origin`                | low: browser clients see a CORS error instead of 404; backend consumers unaffected | open   |
-| F-04 | GET-only routes  | "All routes are GET"                         | —                                       | OPTIONS answers 200, but `allow: GET,HEAD` omits OPTIONS | low: likely the Caddy proxy answering CORS before the API                          | open   |
-| F-05 | GET-only routes  | HEAD not mentioned                           | —                                       | HEAD supported, GET headers without body                 | info: undocumented, behaves correctly                                              | open   |
-| F-06 | spec `servers`   | `https://rpc.podtestnet.dev/v1`              | `https://staging-rpc.podtestnet.dev/v1` | old host doesn't respond; new host works                 | spec outdated                                                                      | open   |
-| F-07 | `getMarketStats` | "Statistics for every market"                | —                                       | disabled markets omitted (e.g. `0x…3a` TEST/USD)         | low: docs imprecise                                                                | open   |
-| F-08 | `getMarkets`     | `MarketStatic` has no `owner` field          | —                                       | every market includes `owner` (an address)               | low: undocumented field                                                            | open   |
+(!!!T-02 is literally one curl. have to do it before coffee n2...)
 
-## How to read a response in tests
+## Findings: server vs spec vs docs (trust issues edition)
 
-A response has three parts. Each is read with its own method and has its own types.
+| ID   | Where            | Spec says                                    | Docs page says                          | Server does                                              | Severity                                                                    | Status |
+| ---- | ---------------- | -------------------------------------------- | --------------------------------------- | -------------------------------------------------------- | --------------------------------------------------------------------------- | ------ |
+| F-01 | `getActivity`    | 422 `text/plain` when `from > to`            | only lists 400, 404, 503, 500           | not tried yet                                            | to verify                                                                   | open   |
+| F-02 | `getMarkets`     | `MarketStatic` has zero `required` fields    | —                                       | always sends the core fields anyway                      | spec gap: a market with no `id` is technically valid by contract. wut       | open   |
+| F-03 | unknown routes   | "All routes allow any origin (CORS)"         | (same)                                  | 404 comes back WITHOUT `access-control-allow-origin`     | low: browsers see a CORS error instead of 404. backend clients don't care   | open   |
+| F-04 | GET-only routes  | "All routes are GET"                         | —                                       | OPTIONS -> 200, but `allow: GET,HEAD` doesn't list OPTIONS | low: prob the Caddy proxy answering CORS preflight before the API sees it  | open   |
+| F-05 | GET-only routes  | HEAD not mentioned                           | —                                       | HEAD works: GET headers, no body                         | info: undocumented, but behaves correctly                                   | open   |
+| F-06 | spec `servers`   | `https://rpc.podtestnet.dev/v1`              | `https://staging-rpc.podtestnet.dev/v1` | old host = silence. new host works                       | spec outdated                                                               | open   |
+| F-07 | `getMarketStats` | "Statistics for every market"                | —                                       | disabled markets skipped (e.g. `0x…3a` TEST/USD)         | low: "every" is doing a lot of heavy lifting there                          | open   |
+| F-08 | `getMarkets`     | `MarketStatic` has no `owner` field          | —                                       | every market has `owner` (an address)                    | low: surprise field                                                         | open   |
 
-| Part        | Example                                  | Read with            | Type                               |
-| ----------- | ---------------------------------------- | -------------------- | ---------------------------------- |
-| Status line | `HTTP/2 200`                             | `response.status()`  | number (`200`, not `"200"`)        |
-| Headers     | `content-type: application/json`         | `response.headers()` | object of strings; names lowercase |
-| Body        | `[{ "maker_fee": "0.000150", ... }]`     | `response.json()`    | parsed JSON: field types vary      |
-|             | `Invalid URL: Cannot parse ...` (errors) | `response.text()`    | string (errors are plain text)     |
+(F-04: i *think* it's Caddy. i don't KNOW it's Caddy. Gotta check response headers for a `server:` header before writing "Caddy" in a real bug report.)
 
-Rules:
+## How to read a response (cheat sheet bc i keep forgetting)
 
-- Assert the status as a number: `expect(response.status()).toBe(200)`.
-- Assert content-type with `toContain('application/json')`: servers may append `; charset=utf-8`.
-- Check the status before parsing the body: `response.json()` throws on plain-text error bodies.
-- Body field types come from the spec, not from guessing:
-  - amounts, prices, fees, sizes → decimal **strings** (`"0.000150"`, `"1000000000000"`)
-  - counts, durations in µs, leverage → **numbers** (`20`, `500000`)
-  - values that can exceed JavaScript's safe integer range → compare as strings,
-    because `JSON.parse` rounds them silently
-- Matchers: `toBe` for numbers and strings, `toEqual` for arrays and objects.
+A response = 3 parts. each one has its own reader and its own types.
 
-## Big numbers
+| Part        | Example                                  | Read with            | Type                                  |
+| ----------- | ---------------------------------------- | -------------------- | ------------------------------------- |
+| Status line | `HTTP/2 200`                             | `response.status()`  | number (`200`, NOT `"200"`)           |
+| Headers     | `content-type: application/json`         | `response.headers()` | object of strings, names lowercased   |
+| Body        | `[{ "maker_fee": "0.000150", ... }]`     | `response.json()`    | parsed JSON, field types vary         |
+|             | `Invalid URL: Cannot parse ...` (errors) | `response.text()`    | string (errors are plain text, again) |
 
-JavaScript numbers are exact only up to 2^53 − 1 (9007199254740991). Pod amounts use
-18 decimals, so most raw values are far above that.
+Rules, aka things that already bit me:
+- status is a number: `expect(response.status()).toBe(200)`
+- content-type -> `toContain('application/json')`, bc servers love sneaking in `; charset=utf-8`
+- check status BEFORE parsing body. `response.json()` throws on plain-text errors
+- field types come from the spec, not from vibes:
+  - amounts, prices, fees, sizes -> decimal **strings** (`"0.000150"`, `"1000000000000"`)
+  - counts, durations in µs, leverage -> **numbers** (`20`, `500000`)
+  - anything that can go past JS safe integer range -> compare as strings, bc `JSON.parse` rounds them silently and doesn't even say sorry
+- matchers: `toBe` for numbers/strings, `toEqual` for arrays/objects
 
-- Use `BigInt` for integer comparisons and calculations:
+// don't cast response.json() on a plain-text error and then blame the API when your test explodes.
+// that's not a critical hit. that's friendly fire.
+
+## Big numbers (here be dragons)
+
+JS numbers are exact only up to 2^53 − 1 (9007199254740991). Pod amounts use 18 decimals,
+so most raw values are WAY above that. normal numbers = silent corruption. fun!
+
+- `BigInt` for integer comparisons and math:
 
   ```ts
   const rawAmount = BigInt('0x14d1120d7b160000'); // hex
@@ -68,13 +79,10 @@ JavaScript numbers are exact only up to 2^53 − 1 (9007199254740991). Pod amoun
   expect(lotSize > 0n).toBe(true);
   ```
 
-- `BigInt` works on **strings** (decimal or `0x` hex) without precision loss.
-- `BigInt` cannot repair a value already rounded by `JSON.parse`. Fields sent as huge
-  JSON **numbers** (e.g. order `end`: 18446744073709551615) must be read from
-  `response.text()`, not from `response.json()`.
-- JSON has no BigInt type: `JSON.stringify({ x: 1n })` throws. Convert to a string first:
-  `x.toString()`.
-- Never mix BigInt and number in arithmetic: `1n + 1` throws a TypeError.
+- `BigInt` eats **strings** (decimal or `0x` hex) with zero precision loss
+- `BigInt` can NOT fix a value `JSON.parse` already rounded. fields sent as huge JSON **numbers** (e.g. order `end`: 18446744073709551615) -> read from `response.text()`, not `response.json()`
+- JSON has no BigInt type. `JSON.stringify({ x: 1n })` throws. convert first: `x.toString()`
+- never mix BigInt and number in math: `1n + 1` -> TypeError. ask me how i know.
 
 ```ts
 const text = await response.text();
@@ -84,28 +92,58 @@ const body = JSON.parse(
   (key, value, context) =>
     typeof value === 'number' && !Number.isSafeInteger(value)
       ? BigInt(context.source) // the digits exactly as they were in the JSON text
-      : value, // normal-sized numbers stay normal numbers
+      : value, // normal-sized numbers stay normal
 );
 ```
 
+(i don't fully get this mechanic yet. `context` is the third reviver arg, "JSON.parse source text access". it's newish and NOT everywhere. Have to READ THE PROPOSAL + check our Node version. pretty sure it needs Node 21+, otherwise `context` is just undefined and this whole trick quietly dies.)
 
+// BigInt helps, but only if you save the original digits BEFORE the damage is done.
+// a parser can't resurrect info it already destroyed. rip precision.
 
+### Negative scenarios & limits (GET /clob/markets)
 
-Recommended additions
-Highest value: semantic field invariants. The schema checks types and formats, but several fields are only declared as strings or integers in the spec. Consider checking that maker and taker fees use the documented six-decimal format, and that positive configuration values such as lot_size, tick_precision, and auction_interval_us are greater than zero. Treat these as additional project assumptions, not contract requirements, unless Pod confirms them.
+keep the existing unsupported-method, HEAD and CORS tests. they already cover the useful negative/method cases for a GET-only endpoint.
+no endpoint params to make invalid (pity..) and the spec lists no endpoint-specific errors. so i'm NOT asserting that random query params, a request body or a weird Accept header must return some specific error status. that'd be me inventing a contract.
+suffixed/unrelated paths -> that's routing behavior, not /clob/markets behavior.
+real gap = semantic validation beyond the schema, esp. fees and market config values.
 
-Lifecycle consistency. The spec describes live_at_us, disable_at_us, and settlement_price as lifecycle-related optional fields. Add checks for combinations that are meaningful from those descriptions—for example, a settlement price should not appear before settlement—only after confirming the lifecycle rules with Pod. The current schema verifies their types but not their relationships.
+scope discipline: not every weird thing is this endpoint's boss fight. a suffixed path might find a routing bug, but it doesn't magically become a /clob/markets test.
+explore the whole map, fine. but don't pretend every encounter belongs to the current quest. that's how a test suite turns into a 400-hour open-world game with no main storyline.
 
-Forward compatibility. The spec does not define whether extra fields are allowed. Add a check or schema test to ensure an undocumented additive field does not cause validation to fail. The live response already includes an undocumented owner field, recorded as finding F-08 in test-notes.md:20-28.
+### Semantic field invariants
 
-Empty-list behavior. The current success test requires at least one market. The OpenAPI’s array schema does not require a non-empty list, so an empty array is contract-valid. Either keep the assertion explicitly as a live-environment expectation, or separate it from contract conformance to avoid treating a valid empty response as a schema failure.
+schema checks types and formats. but a bunch of fields are just "string" or "integer" in the spec.
+ideas:
+- maker/taker fees in the documented six-decimal format
+- `lot_size`, `tick_precision`, `auction_interval_us` > 0
 
-Negative scenarios and limits
-Keep the existing unsupported-method, HEAD, and CORS coverage; it already exercises the useful negative/method cases for this GET-only endpoint.
-There are no endpoint parameters to make invalid, and the spec lists no endpoint-specific error responses. I would not assert that arbitrary query parameters, a request body, or an unusual Accept header must produce a particular error status.
-A request to an unrelated or suffixed path could be tested as routing behavior, but it would test route handling rather than GET /clob/markets.
-The clearest gap is therefore semantic validation beyond the existing schema, especially for fees and market configuration values.
+these are MY assumptions, not contract. unless Pod confirms them.
 
-3:24 PM
-30s
-•
+side quest: The Meaning of the Number. a field can pass its type check and still be nonsense. "banana" is a string. zero is an integer. neither makes it valid.
+but careful: a QA's reasonable assumption is still an assumption. don't quietly upgrade your homebrew rule into the official API contract. (Okay, gotta remember to ask Pod before turning these into hard asserts.)
+
+### Lifecycle consistency
+
+spec says `live_at_us`, `disable_at_us`, `settlement_price` are optional lifecycle-ish fields. could check combos that make sense from the descriptions, like: settlement price shouldn't show up before settlement.
+BUT only after confirming the lifecycle rules with Pod. right now the schema checks their types, not their relationships.
+
+state-machine encounter: every field valid on its own, combo tells a totally impossible story. that's where state-transition testing earns its keep.
+before declaring the lifecycle cursed, ask the people who designed it what the rules actually are. (put this on the questions-for-Pod list. which doesn't exist yet. make the list.)
+
+### Forward compatibility
+
+spec doesn't say if extra fields are allowed. add a check/schema test that an undocumented additive field doesn't make validation fail.
+live response ALREADY has an undocumented `owner` field -> F-08 above.
+
+future-proofing: today it's `owner`. tomorrow it's another field nobody told us about. a resilient client should be able to meet a new party member without throwing everyone out of the tavern.
+unknown fields ≠ automatically dangerous. rejecting every harmless addition = a compat bug we made ourselves.
+(for Zod: default `z.object()` strips unknown keys, it doesn't fail on them. `.strict()` is what fails. so check which one i actually used before writing this test. dunno off the top of my head.)
+
+### Empty-list behavior
+
+current success test wants at least one market. but the OpenAPI array schema doesn't require non-empty -> an empty array is contract-valid.
+options: keep the assertion but label it as a live-environment expectation, OR split it from contract conformance. so a valid empty response isn't flagged as a schema failure.
+
+the empty dung problem: a successful expedition can return an empty room. expecting treasure doesn't mean the dungeon broke its contract.
+separate what the API promises from what today's environment happens to contain. otherwise an empty market list = false alarm instead of useful evidence.
