@@ -18,7 +18,7 @@ Status legend:
 | ID   | Area              | Input / condition                             | What happened                                                  | Source       | Status |
 | ---- | ----------------- | --------------------------------------------- | -------------------------------------------------------------- | ------------ | ------ |
 | T-01 | `{account}` param | `0xZZ` (too short)                            | 400, `text/plain`, "invalid string length"                     | curl, Oct 26 | open   |
-| T-02 | `{account}` param | right length (40 hex chars) + one non-hex char | not tried yet. expect 400 from the hex check                   | idea         | open   |
+| T-02 | `{account}` param | right length (39 hex chars) + one non-hex char | not tried yet. expect 400 from the hex check                   | idea         | open   |
 | T-03 | `{account}` param | validation order: length before hex           | `0xZZ` dies on length, never even reaches hex check            | curl, Oct 26 | open   |
 | T-04 | errors, all of em | any 4xx/5xx                                   | body = plain text, NOT json. `response.json()` will throw      | spec + curl  | open   |
 | T-05 | `GET clob/status` | unknown query param `?foo=bar`                | 200, normal body. unknown params just ignored (spec silent)    | curl, Nov 17 | open   |
