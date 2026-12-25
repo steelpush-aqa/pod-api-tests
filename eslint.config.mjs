@@ -7,7 +7,7 @@ import eslintConfigPrettier from 'eslint-config-prettier';
 
 export default defineConfig(
   {
-    ignores: ['node_modules/', 'playwright-report/', 'test-results/', 'eslint.config.mjs'],
+    ignores: ['node_modules/', 'fuzz/', 'playwright-report/', 'test-results/', 'eslint.config.mjs'],
   },
   eslint.configs.recommended,
   tseslint.configs.recommendedTypeChecked,

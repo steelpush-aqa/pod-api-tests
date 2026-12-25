@@ -17,3 +17,8 @@ node_modules/
 .DS_Store
 /env/.env.*
 
+# Python (fuzz/)
+.venv/
+__pycache__/
+.pytest_cache/
+.hypothesis/
