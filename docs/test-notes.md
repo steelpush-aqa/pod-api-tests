@@ -6,6 +6,7 @@ Stuff i poked at in the Pod testnet API. Every line is either a test idea (behav
 or a finding (server, spec and docs disagree, someone is lying, gotta figure out who).
 
 Status legend:
+
 - `open` -> not implemented / not verified yet
 - `covered` -> automated test exists, link it or it didn't happen
 - `reported` -> filed somewhere a human will read it (hopefully)
@@ -15,30 +16,30 @@ Status legend:
 
 ## Test ideas: boundaries & negative stuff
 
-| ID   | Area              | Input / condition                             | What happened                                                  | Source       | Status |
-| ---- | ----------------- | --------------------------------------------- | -------------------------------------------------------------- | ------------ | ------ |
-| T-01 | `{account}` param | `0xZZ` (too short)                            | 400, `text/plain`, "invalid string length"                     | curl, Oct 26 | open   |
-| T-02 | `{account}` param | right length (39 hex chars) + one non-hex char | not tried yet. expect 400 from the hex check                   | idea         | open   |
-| T-03 | `{account}` param | validation order: length before hex           | `0xZZ` dies on length, never even reaches hex check            | curl, Oct 26 | open   |
-| T-04 | errors, all of em | any 4xx/5xx                                   | body = plain text, NOT json. `response.json()` will throw      | spec + curl  | open   |
-| T-05 | `GET clob/status` | unknown query param `?foo=bar`                | 200, normal body. unknown params just ignored (spec silent)    | curl, Nov 17 | open   |
+| ID   | Area              | Input / condition                              | What happened                                               | Source       | Status |
+| ---- | ----------------- | ---------------------------------------------- | ----------------------------------------------------------- | ------------ | ------ |
+| T-01 | `{account}` param | `0xZZ` (too short)                             | 400, `text/plain`, "invalid string length"                  | curl, Oct 26 | open   |
+| T-02 | `{account}` param | right length (39 hex chars) + one non-hex char | not tried yet. expect 400 from the hex check                | idea         | open   |
+| T-03 | `{account}` param | validation order: length before hex            | `0xZZ` dies on length, never even reaches hex check         | curl, Oct 26 | open   |
+| T-04 | errors, all of em | any 4xx/5xx                                    | body = plain text, NOT json. `response.json()` will throw   | spec + curl  | open   |
+| T-05 | `GET clob/status` | unknown query param `?foo=bar`                 | 200, normal body. unknown params just ignored (spec silent) | curl, Nov 17 | open   |
 
 (!!!T-02 is literally one curl. have to do it before coffee n2...)
 
 ## Findings: server vs spec vs docs (trust issues edition)
 
-| ID   | Where            | Spec says                                    | Docs page says                          | Server does                                              | Severity                                                                    | Status |
-| ---- | ---------------- | -------------------------------------------- | --------------------------------------- | -------------------------------------------------------- | --------------------------------------------------------------------------- | ------ |
-| F-01 | `getActivity`    | 422 `text/plain` when `from > to`            | only lists 400, 404, 503, 500           | not tried yet                                            | to verify                                                                   | open   |
-| F-02 | `getMarkets`     | `MarketStatic` has zero `required` fields    | —                                       | always sends the core fields anyway                      | spec gap: a market with no `id` is technically valid by contract. wut       | open   |
-| F-03 | unknown routes   | "All routes allow any origin (CORS)"         | (same)                                  | 404 comes back WITHOUT `access-control-allow-origin`     | low: browsers see a CORS error instead of 404. backend clients don't care   | open   |
-| F-04 | GET-only routes  | "All routes are GET"                         | —                                       | OPTIONS -> 200, but `allow: GET,HEAD` doesn't list OPTIONS | low: prob the Caddy proxy answering CORS preflight before the API sees it  | open   |
-| F-05 | GET-only routes  | HEAD not mentioned                           | —                                       | HEAD works: GET headers, no body                         | info: undocumented, but behaves correctly                                   | open   |
-| F-06 | spec `servers`   | `https://rpc.podtestnet.dev/v1`              | `https://staging-rpc.podtestnet.dev/v1` | old host = silence. new host works                       | spec outdated                                                               | open   |
-| F-07 | `getMarketStats` | "Statistics for every market"                | —                                       | disabled markets skipped (e.g. `0x…3a` TEST/USD)         | low: "every" is doing a lot of heavy lifting there                          | open   |
-| F-08 | `getMarkets`     | `MarketStatic` has no `owner` field          | —                                       | every market has `owner` (an address)                    | low: surprise field                                                         | open   |
+| ID   | Where            | Spec says                                 | Docs page says                          | Server does                                                | Severity                                                                  | Status |
+| ---- | ---------------- | ----------------------------------------- | --------------------------------------- | ---------------------------------------------------------- | ------------------------------------------------------------------------- | ------ |
+| F-01 | `getActivity`    | 422 `text/plain` when `from > to`         | only lists 400, 404, 503, 500           | not tried yet                                              | to verify                                                                 | open   |
+| F-02 | `getMarkets`     | `MarketStatic` has zero `required` fields | —                                       | always sends the core fields anyway                        | spec gap: a market with no `id` is technically valid by contract. wut     | open   |
+| F-03 | unknown routes   | "All routes allow any origin (CORS)"      | (same)                                  | 404 comes back WITHOUT `access-control-allow-origin`       | low: browsers see a CORS error instead of 404. backend clients don't care | open   |
+| F-04 | GET-only routes  | "All routes are GET"                      | —                                       | OPTIONS -> 200, but `allow: GET,HEAD` doesn't list OPTIONS | low: prob the Caddy proxy answering CORS preflight before the API sees it | open   |
+| F-05 | GET-only routes  | HEAD not mentioned                        | —                                       | HEAD works: GET headers, no body                           | info: undocumented, but behaves correctly                                 | open   |
+| F-06 | spec `servers`   | `https://rpc.podtestnet.dev/v1`           | `https://staging-rpc.podtestnet.dev/v1` | old host = silence. new host works                         | spec outdated                                                             | open   |
+| F-07 | `getMarketStats` | "Statistics for every market"             | —                                       | disabled markets skipped (e.g. `0x…3a` TEST/USD)           | low: "every" is doing a lot of heavy lifting there                        | open   |
+| F-08 | `getMarkets`     | `MarketStatic` has no `owner` field       | —                                       | every market has `owner` (an address)                      | low: surprise field                                                       | open   |
 
-(F-04: i *think* it's Caddy. i don't KNOW it's Caddy. Gotta check response headers for a `server:` header before writing "Caddy" in a real bug report.)
+(F-04: i _think_ it's Caddy. i don't KNOW it's Caddy. Gotta check response headers for a `server:` header before writing "Caddy" in a real bug report.)
 
 ## How to read a response (cheat sheet bc i keep forgetting)
 
@@ -52,6 +53,7 @@ A response = 3 parts. each one has its own reader and its own types.
 |             | `Invalid URL: Cannot parse ...` (errors) | `response.text()`    | string (errors are plain text, again) |
 
 Rules, aka things that already bit me:
+
 - status is a number: `expect(response.status()).toBe(200)`
 - content-type -> `toContain('application/json')`, bc servers love sneaking in `; charset=utf-8`
 - check status BEFORE parsing body. `response.json()` throws on plain-text errors
@@ -115,6 +117,7 @@ explore the whole map, fine. but don't pretend every encounter belongs to the cu
 
 schema checks types and formats. but a bunch of fields are just "string" or "integer" in the spec.
 ideas:
+
 - maker/taker fees in the documented six-decimal format
 - `lot_size`, `tick_precision`, `auction_interval_us` > 0
 

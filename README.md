@@ -38,14 +38,14 @@ These checks compare against the local clock, so the machine running them must b
 
 Observations from comparing the documentation, the OpenAPI spec and the live API. Details and status are in [docs/test-notes.md](docs/test-notes.md).
 
-| Finding | Severity |
-| --- | --- |
-| `MarketStatic` declares no `required` fields, so by the contract a market with no ID is valid | Spec gap |
-| The spec's `servers` URL (`rpc.podtestnet.dev`) no longer responds; the docs now publish `staging-rpc.podtestnet.dev` | Outdated spec |
-| `OPTIONS` returns `200`, but the same response's `Allow` header lists only `GET,HEAD` (likely the proxy answering CORS before the API) | Low |
-| Unknown routes return `404` without the CORS header, so browser clients see a CORS error instead of a 404 | Low |
-| `HEAD` is supported but not documented | Info |
-| `getActivity` declares a `422` in the spec that the docs page doesn't list | To verify |
+| Finding                                                                                                                                | Severity      |
+| -------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
+| `MarketStatic` declares no `required` fields, so by the contract a market with no ID is valid                                          | Spec gap      |
+| The spec's `servers` URL (`rpc.podtestnet.dev`) no longer responds; the docs now publish `staging-rpc.podtestnet.dev`                  | Outdated spec |
+| `OPTIONS` returns `200`, but the same response's `Allow` header lists only `GET,HEAD` (likely the proxy answering CORS before the API) | Low           |
+| Unknown routes return `404` without the CORS header, so browser clients see a CORS error instead of a 404                              | Low           |
+| `HEAD` is supported but not documented                                                                                                 | Info          |
+| `getActivity` declares a `422` in the spec that the docs page doesn't list                                                             | To verify     |
 
 ## Hand-written tests and Schemathesis
 
@@ -60,14 +60,14 @@ What it gave me that I wouldn't have written myself:
 
 Where my hand-written tests add something, the reason is mostly the spec, not the tool:
 
-| | Schemathesis | My Playwright tests |
-| --- | --- | --- |
-| Status codes, schema conformance | ✓ | ✓ |
-| Unsupported methods, `Allow` header | ✓ | ✓ |
-| Request variants I didn't think of | ✓ | only what I wrote |
-| Rules described only in prose (cache headers, name format) | not in the schema, so not checked | ✓ |
-| Rules not in the spec (unique IDs, freshness, never decreasing) | possible with custom checks (Python) | ✓ |
-| A market missing its ID | the spec allows it | ✓ |
+|                                                                 | Schemathesis                         | My Playwright tests |
+| --------------------------------------------------------------- | ------------------------------------ | ------------------- |
+| Status codes, schema conformance                                | ✓                                    | ✓                   |
+| Unsupported methods, `Allow` header                             | ✓                                    | ✓                   |
+| Request variants I didn't think of                              | ✓                                    | only what I wrote   |
+| Rules described only in prose (cache headers, name format)      | not in the schema, so not checked    | ✓                   |
+| Rules not in the spec (unique IDs, freshness, never decreasing) | possible with custom checks (Python) | ✓                   |
+| A market missing its ID                                         | the spec allows it                   | ✓                   |
 
 Schemathesis can only be as strict as the contract it reads, and this spec leaves a lot unsaid. That's useful in itself: everything it accepted that I consider wrong pointed me at a gap in the spec.
 
